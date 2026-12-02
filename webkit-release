@@ -562,10 +562,14 @@ are far too many to list!
 
     def install_tarball(self, host, releases_dir, update_symlinks):
         tarball_name = self._tarball.get_name()
-        command = ['ssh', host, 'test ! -e %s/%s' % (releases_dir, tarball_name)]
-        if subprocess.call(command) != 0:
-            sys.stderr.write("Found: %s:%s/%s. This should never happen\n" % (host, releases_dir, tarball_name))
-            sys.exit(1)
+        try:
+            if subprocess.check_output(['sftp', '-b', '-', host],
+                    encoding="utf-8", stderr=subprocess.DEVNULL,
+                    input=f"ls -1 {releases_dir}/{tarball_name}"):
+                sys.stderr.write("Found: %s:%s/%s. This should never happen\n" % (host, releases_dir, tarball_name))
+                sys.exit(1)
+        except subprocess.CalledProcessError as e:
+            pass
 
         tarball_file = self._tarball.get_tarball()
 
@@ -600,16 +604,13 @@ are far too many to list!
         os.chmod(gpg_file, mode)
 
         # Upload the files.
-        command = ['scp', tarball_file, news_file, sums_file, gpg_file, '%s:%s' % (host, releases_dir)]
-        if subprocess.call(command) != 0:
-            sys.stderr.write("Error uploading %s to %s:%s\n" % (tarball_file, host, releases_dir))
-            sys.exit(1)
-
-        # Remove generated files.
-        os.unlink(news_file)
-        os.unlink(sums_file)
-        os.unlink(gpg_file)
-
+        script = (
+            f"@progress\n"
+            f"@cd {releases_dir}\n"
+            f"@put {tarball_file}\n"
+            f"@put {news_file}\n"
+            f"@put {gpg_file}\n"
+        )
         if update_symlinks:
             # Create the LATEST symlink.
             if self._tarball.is_stable():
@@ -619,9 +620,22 @@ are far too many to list!
                 symlink_prefix = "LATEST-UNSTABLE-"
                 generic_symlink = "webkitgtk-unstable.tar.xz"
             latest = symlink_prefix + self._tarball.get_version_str()
-            command = ['ssh', host, 'rm -f %s/%s[0-9]* %s/%s && ln -s %s %s/%s && ln -s %s %s/%s' %
-                       (releases_dir, symlink_prefix, releases_dir, generic_symlink, tarball_name, releases_dir, latest, tarball_name, releases_dir, generic_symlink)]
-            subprocess.call(command)
+            script += (
+                f"@rm {symlink_prefix}*\n"
+                f"@rm {generic_symlink}\n"
+                f"symlink {tarball_name} {latest}\n"
+                f"symlink {tarball_name} {generic_symlink}\n"
+            )
+        try:
+            subprocess.run(('sftp', '-b', '-', host), check=True, input=script.encode("ascii"))
+        except subprocess.CalledProcessError:
+            sys.stderr.write("Error uploading %s to %s:%s\n" % (tarball_file, host, releases_dir))
+            sys.exit(1)
+
+        # Remove generated files.
+        os.unlink(news_file)
+        os.unlink(sums_file)
+        os.unlink(gpg_file)
 
     def _update_config_file(self, website_dir):
         config_file = os.path.join(website_dir, "_config.yml")
