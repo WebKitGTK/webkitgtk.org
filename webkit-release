@@ -608,6 +608,7 @@ are far too many to list!
             f"@progress\n"
             f"@cd {releases_dir}\n"
             f"@put {tarball_file}\n"
+            f"@put {sums_file}\n"
             f"@put {news_file}\n"
             f"@put {gpg_file}\n"
         )
