@@ -389,10 +389,15 @@ class Database:
     def get_json(self, cve_id: str):
         """
         Get data for a CVE in JSON format.
+
+        Raises `KeyError` if the database does not contain `cve_id`.
         """
-        return self.connection.execute("""\
+        result = self.connection.execute("""\
             SELECT json(cve_json) AS json FROM cve WHERE cve_id = ?
-            """, (cve_id,)).fetchone()[0]
+            """, (cve_id,)).fetchone()
+        if result is None:
+            raise KeyError(cve_id)
+        return result[0]
 
     def get_dict(self, cve_id: str) -> None|dict:
         """
@@ -400,22 +405,20 @@ class Database:
 
         Note that this returns the same data as ``get_json()`` decoded into
         into Python types.
+
+        Raises `KeyError` if the database does not contain `cve_id`.
         """
-        json_text = self.get_json(cve_id)
-        if json_text is None:
-            return None
         import json
-        return json.loads(json_text)
+        return json.loads(self.get_json(cve_id))
 
     def get(self, cve_id: str) -> None|cve.Entry:
         """
         Get data for a CVE.
+
+        Raises `KeyError` if the database does not contain `cve_id`.
         """
         # TODO: Query database directly instead of parsing JSON via .get_dict()
-        data = self.get_dict(cve_id)
-        if data is None:
-            return None
-        return cve.Entry(data=data)
+        return cve.Entry(data=self.get_dict(cve_id))
 
     def __len__(self):
         """
