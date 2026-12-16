@@ -95,9 +95,10 @@ class Formatter:
             elif "description" in cve_data:
                 description = cve_data["description"]
             elif fill_missing_description:
-                cve = cve_db.get(cve_id)
-                if cve and cve.description:
-                    description = cve.description
+                try:
+                    description = cve_db.get(cve_id).description
+                except KeyError:
+                    log.warning("%s not found in database", cve_id)
 
             if description is None:
                 description = "No description was provided"
@@ -304,7 +305,11 @@ def cmd_fill(args):
             if cve_data is None:
                 wsa_data[cve_id] = cve_data = {}
             if "description" not in cve_data:
-                cve = cve_db.get(cve_id)
+                try:
+                    cve = cve_db.get(cve_id)
+                except KeyError:
+                    log.warning("%s not found in database", cve_id)
+                    continue
                 if cve and cve.description:
                     cve_data["description"] = cve.description
                     modified = True
@@ -649,22 +654,30 @@ def cmd_cvedb_show(args):
     if args.pretty:
         import json
         def get_cve_data(cve_id):
-            data = db.get(cve_id)
+            data = db.get_dict(cve_id)
             return json.dumps(data, indent=2)
     else:
         get_cve_data = db.get_json
 
-    if len(args.cve_id) == 1:
-        print(get_cve_data(args.cve_id[0]))
+    datas = []
+    exit_failure = False
+    for cve_id in args.cve_id:
+        try:
+            datas.append(get_cve_data(cve_id))
+        except KeyError:
+            log.warning("%s not found in database", cve_id)
+            exit_failure = True
+
+    if args.newline:
+        [print(d) for d in datas]
+    elif len(datas):
+        print("[")
+        print(",\n".join("  " + "\n  ".join(i.splitlines()) for i in datas))
+        print("]")
     else:
-        datas = map(get_cve_data, args.cve_id)
-        if args.newline:
-            [print(d) for d in datas]
-        else:
-            first = True
-            print("[")
-            print(",\n".join("  " + "\n  ".join(i.splitlines()) for i in datas))
-            print("]")
+        print("[]")
+
+    return 1 if exit_failure else 0
 
 
 _COMMIT_RANGE_RE = re.compile(r"^([\da-f]*)\.\.([\da-f]*)$", re.I)
@@ -699,6 +712,7 @@ def cmd_cvedb_import(args):
 log_levels = {logging.getLevelName(level).lower(): level
     for level in (logging.INFO, logging.DEBUG, logging.ERROR, logging.WARNING, logging.FATAL)}
 log_level_default_name = logging.getLevelName(logging.WARNING).lower()
+log = logging.getLogger("wsa")
 
 arg_parser = ArgumentParser()
 arg_parser.add_argument("--log", choices=log_levels.keys(), default=log_level_default_name,
@@ -751,7 +765,7 @@ cvedb_import.add_argument("-g", "--git-commit", type=str, default="..", help="Gi
 
 args = arg_parser.parse_args()
 logging.basicConfig(level=log_levels[args.log])
-({
+exit_code = ({
     "generate": cmd_generate, "gen": cmd_generate,
     "fill": cmd_fill,
     "check": cmd_check,
@@ -763,3 +777,4 @@ logging.basicConfig(level=log_levels[args.log])
         "import": cmd_cvedb_import,
     })[args.cvedb_subcommand](args),
 })[args.subcommand](args)
+sys.exit(exit_code or 0)
