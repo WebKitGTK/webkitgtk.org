@@ -1,0 +1,64 @@
+CVE-2026-135055:
+  bugzilla: 329646
+  version: 2.54.3
+  author: Mindaugas, UnfactorLabs
+  description: A flaw was found in the GLib DMA-BUF path of WebKitGTK and WPE.
+    The UIProcess trusted fds.size() as the DMA-BUF plane count when handling 
+    AcceleratedBackingStore::DidCreateDMABufBuffer and copied offsets and 
+    strides without verifying that those vectors had the same length. A 
+    compromised WebProcess can send mismatched vector lengths, causing an 
+    out-of-bounds read in the privileged UIProcess. This can disclose UIProcess 
+    memory and crash the UIProcess, and may be used as part of a Web Content 
+    sandbox-escape chain.
+CVE-2026-146739:
+  bugzilla: 332955
+  version: 2.54.4
+  author: _uqicu
+  description: A flaw was found in WebKitGTK. Dragging and dropping 
+    'javascript:' URIs onto a target page causes the script to execute within 
+    the security context of the destination origin. Processing maliciously 
+    crafted web content may lead to arbitrary JavaScript execution across 
+    origins.
+CVE-2026-154236:
+  bugzilla: 323163
+  version: 2.54.4
+  author: Mohamed Atef Sarhan
+  description: A flaw was found in WebKitGTK. Opening local 'file:' documents or
+    cross-origin 'blob:' popups can cause credentialed cross-site requests to 
+    improperly include protected cookies, such as SameSite=Strict, SameSite=Lax 
+    and __Host- cookies, and allow third-party cookies to be stored despite 
+    blocking policies. Processing maliciously crafted web content may lead to 
+    Cross-Site Request Forgery (CSRF) or bypass of third-party cookie 
+    restrictions.
+CVE-2026-112697:
+  bugzilla: 322916
+  version: 2.54.3
+  author: OpenAI Codex Security - Amy Burnett, 은태 장
+  impact: Processing maliciously crafted web content may lead to arbitrary code 
+    execution.
+  description: A use-after-free issue was addressed with improved memory 
+    management.
+CVE-2026-112702:
+  bugzilla: 323098
+  version: 2.54.4
+  author: Michael Townley‎, kaffeindecaf, Tristan Madani (Talence Security), 
+    Mooth.ai, Sridhar P, an anonymous researcher
+  impact: Processing maliciously crafted web content may lead to an unexpected 
+    process termination.
+  description: A type confusion issue was addressed with improved checks.
+CVE-2026-113949:
+  bugzilla: 323097
+  version: 2.54.4
+  author: an anonymous researcher
+  impact: Processing maliciously crafted web content may lead to memory 
+    corruption.
+  description: A type confusion issue was addressed with improved state 
+    management.
+CVE-2026-132500:
+  bugzilla: 324848
+  version: 2.54.4
+  author: Kaixuan Li
+  impact: Processing maliciously crafted web content may lead to memory 
+    corruption.
+  description: A use-after-free issue was addressed with improved memory 
+    management.
